@@ -1,0 +1,175 @@
+{
+  "info": {
+    "_postman_id": "b6f1a7b0-9e3a-4b7a-9c3a-upload-file-tencent",
+    "name": "upload-file-tencent",
+    "description": "Pre-signed upload flow: Web -> Kong -> Java Backend -> Tencent COS.\n\nRun requests in order:\n1. Health Check\n2. Create Upload URL (saves {{uploadUrl}} and {{objectKey}} into the environment)\n3. Upload File to COS (PUT the file bytes directly to COS using {{uploadUrl}}; attach a file body manually)\n4. Complete Upload (verifies the object in COS and saves metadata)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{apiKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{kongUrl}}/api/files/health",
+          "host": ["{{kongUrl}}"],
+          "path": ["api", "files", "health"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2. Create Upload URL",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "pm.environment.set('uploadUrl', body.uploadUrl);",
+              "pm.environment.set('objectKey', body.objectKey);",
+              "",
+              "pm.test('Response has uploadUrl and objectKey', function () {",
+              "    pm.expect(body.uploadUrl).to.be.a('string');",
+              "    pm.expect(body.objectKey).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fileName\": \"sample.png\",\n  \"contentType\": \"image/png\",\n  \"fileSize\": 10485760\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{kongUrl}}/api/files/upload-url",
+          "host": ["{{kongUrl}}"],
+          "path": ["api", "files", "upload-url"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3. Upload File to COS",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "image/png"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {}
+        },
+        "url": {
+          "raw": "{{uploadUrl}}",
+          "host": ["{{uploadUrl}}"]
+        },
+        "description": "This request bypasses Kong and the Java backend entirely, going straight to Tencent COS. In Postman, open the Body tab and select a local file to attach before sending."
+      },
+      "response": []
+    },
+    {
+      "name": "4. Complete Upload",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "pm.test('Status is COMPLETED', function () {",
+              "    pm.expect(body.status).to.eql('COMPLETED');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{apiKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"objectKey\": \"{{objectKey}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{kongUrl}}/api/files/complete",
+          "host": ["{{kongUrl}}"],
+          "path": ["api", "files", "complete"]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "kongUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "apiKey",
+      "value": "local-dev-api-key-12345"
+    }
+  ]
+}

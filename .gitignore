@@ -1,0 +1,9 @@
+target/
+data/
+*.class
+.idea/
+*.iml
+*.iws
+.DS_Store
+.env
+.claude/
